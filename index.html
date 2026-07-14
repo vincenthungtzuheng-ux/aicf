@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Content Factory 問答遊戲</title>
+<style>
+  :root {
+    --navy: #0b2a4a;
+    --navy-light: #12688c;
+    --orange: #f2994a;
+    --bg: #f4f7fa;
+    --card: #ffffff;
+    --border: #dde6ec;
+    --gray: #5b6b7a;
+    --green: #2e9e6b;
+    --red: #d8544a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Microsoft JhengHei", "PingFang TC", "Segoe UI", Arial, sans-serif;
+    background: linear-gradient(160deg, var(--navy) 0%, var(--navy) 30%, var(--bg) 30%, var(--bg) 100%);
+    min-height: 100vh;
+    color: var(--navy);
+  }
+  .wrap {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 32px 20px 60px;
+  }
+  header {
+    text-align: center;
+    color: #fff;
+    padding: 20px 0 30px;
+  }
+  header .kicker {
+    display: inline-block;
+    background: var(--orange);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 5px 16px;
+    border-radius: 20px;
+    margin-bottom: 14px;
+  }
+  header h1 {
+    font-size: 30px;
+    margin: 0 0 6px;
+  }
+  header p {
+    margin: 0;
+    color: #cfe3f0;
+    font-size: 14px;
+  }
+  .card {
+    background: var(--card);
+    border-radius: 16px;
+    box-shadow: 0 10px 30px rgba(11,42,74,0.12);
+    padding: 30px 30px 26px;
+  }
+  .progress-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+    font-size: 13px;
+    color: var(--gray);
+    font-weight: 600;
+  }
+  .progress-bar {
+    flex: 1;
+    height: 8px;
+    background: #eaf0f5;
+    border-radius: 6px;
+    margin: 0 14px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: var(--orange);
+    width: 0%;
+    transition: width .3s ease;
+  }
+  .module-tag {
+    display: inline-block;
+    background: #e8f1f6;
+    color: var(--navy-light);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 12px;
+    margin-bottom: 14px;
+  }
+  .question {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.5;
+    margin: 0 0 20px;
+  }
+  .options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .option {
+    text-align: left;
+    padding: 14px 18px;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all .15s ease;
+    color: var(--navy);
+  }
+  .option:hover:not(.locked) {
+    border-color: var(--navy-light);
+    background: #f2f8fb;
+  }
+  .option.correct {
+    border-color: var(--green);
+    background: #eaf7f1;
+    color: var(--green);
+    font-weight: 700;
+  }
+  .option.wrong {
+    border-color: var(--red);
+    background: #fbecea;
+    color: var(--red);
+    font-weight: 700;
+  }
+  .option.locked { cursor: default; }
+  .explain {
+    margin-top: 18px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #f4f7fa;
+    font-size: 13.5px;
+    color: var(--gray);
+    line-height: 1.6;
+    display: none;
+  }
+  .explain.show { display: block; }
+  .actions {
+    margin-top: 22px;
+    text-align: right;
+  }
+  button.next {
+    background: var(--navy);
+    color: #fff;
+    border: none;
+    padding: 11px 26px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: none;
+  }
+  button.next.show { display: inline-block; }
+  button.next:hover { background: var(--navy-light); }
+
+  .result-card { text-align: center; }
+  .result-score {
+    font-size: 56px;
+    font-weight: 800;
+    color: var(--navy);
+    margin: 10px 0 4px;
+  }
+  .result-score span { font-size: 24px; color: var(--gray); font-weight: 600; }
+  .result-tier {
+    display: inline-block;
+    padding: 8px 22px;
+    border-radius: 24px;
+    font-weight: 700;
+    font-size: 16px;
+    margin: 14px 0 20px;
+  }
+  .tier-gold { background: #fdf0e0; color: #b56c1c; }
+  .tier-silver { background: #eaf1f6; color: var(--navy-light); }
+  .tier-bronze { background: #fbecea; color: var(--red); }
+  .result-desc { color: var(--gray); font-size: 14.5px; line-height: 1.7; margin-bottom: 24px; }
+  button.restart {
+    background: var(--orange);
+    color: #fff;
+    border: none;
+    padding: 12px 30px;
+    border-radius: 24px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button.restart:hover { background: #e08636; }
+  footer {
+    text-align: center;
+    color: var(--gray);
+    font-size: 12px;
+    margin-top: 26px;
+  }
+  .review-list { text-align: left; margin-top: 8px; }
+  .review-item { padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
+  .review-item:last-child { border-bottom: none; }
+  .review-item .rq { font-weight: 700; color: var(--navy); margin-bottom: 3px; }
+  .review-item .ra-ok { color: var(--green); }
+  .review-item .ra-bad { color: var(--red); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="kicker">GAME TIME</div>
+    <h1>AI Content Factory 問答遊戲</h1>
+    <p>五大模組 · 15 題選擇題 · 測試你的學習成果</p>
+  </header>
+
+  <div class="card" id="quizCard">
+    <div class="progress-row">
+      <span id="qIndex">Q1 / 15</span>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <span id="scoreNow">得分 0</span>
+    </div>
+    <div class="module-tag" id="moduleTag">Homepage</div>
+    <div class="question" id="questionText"></div>
+    <div class="options" id="optionsList"></div>
+    <div class="explain" id="explainBox"></div>
+    <div class="actions">
+      <button class="next" id="nextBtn">下一題</button>
+    </div>
+  </div>
+
+  <div class="card result-card" id="resultCard" style="display:none;">
+    <div style="color:var(--gray); font-size:14px; font-weight:600;">遊戲結束！</div>
+    <div class="result-score"><span id="finalScore">0</span><span> / 15</span></div>
+    <div class="result-tier" id="resultTier"></div>
+    <div class="result-desc" id="resultDesc"></div>
+    <div class="review-list" id="reviewList"></div>
+    <div style="margin-top:22px;">
+      <button class="restart" id="restartBtn">再玩一次</button>
+    </div>
+  </div>
+
+  <footer>ASUS Open Cloud Computing &nbsp;|&nbsp; AI Content Factory Training</footer>
+</div>
+
+<script>
+const QUESTIONS = [
+  {
+    module: "Homepage",
+    q: "Homepage 的「Quickly Access」區塊提供幾個核心 AI 創作工具的快速入口？",
+    options: ["3 個", "4 個", "5 個", "6 個"],
+    answer: 1,
+    explain: "正確答案：4 個。分別是 AI Social Posts、Photo Editor、Reels/Shorts、Product Visual。"
+  },
+  {
+    module: "Homepage",
+    q: "Creative Assistant 又稱為什麼？",
+    options: ["AI Design Assistant", "AI Marketing Assistant", "AI Content Bot", "AI Copy Generator"],
+    answer: 1,
+    explain: "正確答案：AI Marketing Assistant。位於畫面左下角的機器人圖示，可用聊天方式發想行銷內容。"
+  },
+  {
+    module: "Project",
+    q: "在 AI Content Factory 中，開啟新 Project 有幾種方式？",
+    options: ["1 種", "2 種", "3 種", "4 種"],
+    answer: 1,
+    explain: "正確答案：2 種。可從 Homepage → Create New Project，或 Workspace → Add New Project 開始。"
+  },
+  {
+    module: "Project",
+    q: "Project Detail 頁面的 Quick Function Tool，以下哪一項「不包含」在內？",
+    options: ["GenImage", "GenVideo", "GenText", "Adobe Photoshop"],
+    answer: 3,
+    explain: "正確答案：Adobe Photoshop（不包含）。實際的五個快速工具是 GenImage、GenVideo、GenText、Social Posts、GenPodcast。"
+  },
+  {
+    module: "AI Social Posts",
+    q: "以下哪個社群平台「不在」AI Social Post 目前支援清單內？",
+    options: ["TikTok", "Threads", "LinkedIn", "Google Business Profile"],
+    answer: 1,
+    explain: "正確答案：Threads。目前支援的是 Instagram、Twitter/X、LinkedIn、Facebook、Google Business Profile、TikTok、YouTube。"
+  },
+  {
+    module: "AI Social Posts",
+    q: "想要用「自訂比例」（Custom Ratio）產出社群貼文圖片，要去哪裡找這個功能？",
+    options: ["AI Social Posts 內建選項", "AI GenImage > Edit", "Workspace 設定頁", "Creative Assistant"],
+    answer: 1,
+    explain: "正確答案：AI GenImage > Edit。Social Post 本身提供固定的平台尺寸，自訂比例功能在 GenImage 的進階編輯裡。"
+  },
+  {
+    module: "AI Social Posts",
+    q: "AI Social Posts 有三種進入方式，以下哪一項「不是」官方列出的方式？",
+    options: ["Homepage 直接開啟", "Project 內的 Quick Function Tool", "從 Asset 勾選素材建立", "從 Worldwide Creative 直接建立"],
+    answer: 3,
+    explain: "正確答案：從 Worldwide Creative 直接建立（不是）。三種方式是 Homepage、Project 內、以及從 Asset。"
+  },
+  {
+    module: "AI GenImage",
+    q: "在 AI GenImage 中新增素材的三種方式，以下哪一項「不包含」？",
+    options: ["Upload Image", "Add from Channel Site", "Add from Result", "Add from Cloud Drive"],
+    answer: 3,
+    explain: "正確答案：Add from Cloud Drive（不包含）。實際三種方式是 Upload Image、Add from Channel Site、Add from Result。"
+  },
+  {
+    module: "AI GenImage",
+    q: "想要一鍵去除圖片背景，該使用哪個工具？",
+    options: ["AI Inpainting", "AI Background Remover", "Color Switcher", "Image Expand"],
+    answer: 1,
+    explain: "正確答案：AI Background Remover。一鍵移除背景並保留主體。"
+  },
+  {
+    module: "AI GenImage",
+    q: "想要局部修改圖片內容（例如替換筆電螢幕上的畫面），該用哪個工具？",
+    options: ["Crop", "AI Inpainting", "Product Wallpaper Remover", "Detect"],
+    answer: 1,
+    explain: "正確答案：AI Inpainting。圈選/畫筆選取局部區域，再用提示詞重繪該區域。"
+  },
+  {
+    module: "AI GenImage",
+    q: "Image Expand 功能主要的作用是什麼？",
+    options: ["去除圖片背景", "依周圍畫面內容延伸擴展圖片", "更換物件顏色", "偵測並拆分圖層"],
+    answer: 1,
+    explain: "正確答案：依周圍畫面內容延伸擴展圖片。可用於將圖片擴展成不同長寬比。"
+  },
+  {
+    module: "AI GenImage",
+    q: "Color Switcher 主要用來做什麼？",
+    options: ["更換整張圖片的濾鏡風格", "圈選特定物件並一鍵更換顏色", "調整文字顏色", "更換產品背景桌布"],
+    answer: 1,
+    explain: "正確答案：圈選特定物件並一鍵更換顏色（例如把筆電外殼從黑色換成白色）。"
+  },
+  {
+    module: "AI GenVideo",
+    q: "AI GenVideo 支援幾種影片生成方式？",
+    options: ["2 種", "3 種", "4 種", "5 種"],
+    answer: 1,
+    explain: "正確答案：3 種。分別是 Basic（Text to Video）、Frame Transition（首尾幀轉換）、Multi Reference（多圖參考）。"
+  },
+  {
+    module: "AI GenVideo",
+    q: "上傳「起始與結束」兩張圖片，讓 AI 補上中間過程的生成方式叫做？",
+    options: ["Multi Reference", "Frame Transition", "Text to Video", "Image Expand"],
+    answer: 1,
+    explain: "正確答案：Frame Transition。上傳 Start 與 End 兩張圖，AI 自動生成中間的轉場過程。"
+  },
+  {
+    module: "AI GenVideo",
+    q: "AI GenVideo 每次生成的影片長度大約是多久？",
+    options: ["3 秒", "8 秒", "15 秒", "30 秒"],
+    answer: 1,
+    explain: "正確答案：約 8 秒。解析度預設 720p，也支援 1080p 與 4K（4K 不建議用於社群貼文）。"
+  }
+];
+
+let current = 0;
+let score = 0;
+let answers = [];
+
+const qIndexEl = document.getElementById('qIndex');
+const scoreNowEl = document.getElementById('scoreNow');
+const progressFillEl = document.getElementById('progressFill');
+const moduleTagEl = document.getElementById('moduleTag');
+const questionTextEl = document.getElementById('questionText');
+const optionsListEl = document.getElementById('optionsList');
+const explainBoxEl = document.getElementById('explainBox');
+const nextBtn = document.getElementById('nextBtn');
+const quizCard = document.getElementById('quizCard');
+const resultCard = document.getElementById('resultCard');
+
+function renderQuestion() {
+  const item = QUESTIONS[current];
+  qIndexEl.textContent = `Q${current + 1} / ${QUESTIONS.length}`;
+  scoreNowEl.textContent = `得分 ${score}`;
+  progressFillEl.style.width = `${(current / QUESTIONS.length) * 100}%`;
+  moduleTagEl.textContent = item.module;
+  questionTextEl.textContent = item.q;
+  explainBoxEl.classList.remove('show');
+  explainBoxEl.textContent = '';
+  nextBtn.classList.remove('show');
+
+  optionsListEl.innerHTML = '';
+  item.options.forEach((opt, idx) => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = opt;
+    btn.addEventListener('click', () => selectOption(idx));
+    optionsListEl.appendChild(btn);
+  });
+}
+
+function selectOption(idx) {
+  const item = QUESTIONS[current];
+  const optionButtons = optionsListEl.querySelectorAll('.option');
+  optionButtons.forEach((b) => b.classList.add('locked'));
+
+  const isCorrect = idx === item.answer;
+  if (isCorrect) {
+    score += 1;
+    optionButtons[idx].classList.add('correct');
+  } else {
+    optionButtons[idx].classList.add('wrong');
+    optionButtons[item.answer].classList.add('correct');
+  }
+  answers.push({ q: item.q, correct: isCorrect, correctText: item.options[item.answer] });
+
+  explainBoxEl.textContent = item.explain;
+  explainBoxEl.classList.add('show');
+  scoreNowEl.textContent = `得分 ${score}`;
+  nextBtn.classList.add('show');
+  nextBtn.textContent = current === QUESTIONS.length - 1 ? '看結果' : '下一題';
+}
+
+nextBtn.addEventListener('click', () => {
+  current += 1;
+  if (current >= QUESTIONS.length) {
+    showResult();
+  } else {
+    renderQuestion();
+  }
+});
+
+function showResult() {
+  quizCard.style.display = 'none';
+  resultCard.style.display = 'block';
+  document.getElementById('finalScore').textContent = score;
+
+  const tierEl = document.getElementById('resultTier');
+  const descEl = document.getElementById('resultDesc');
+  if (score >= 13) {
+    tierEl.className = 'result-tier tier-gold';
+    tierEl.textContent = 'AI Content Factory 達人';
+    descEl.textContent = '太厲害了！你已經完全掌握 Homepage、Project、Social Posts、GenImage、GenVideo 的核心操作，可以直接上手應用在實際專案中。';
+  } else if (score >= 9) {
+    tierEl.className = 'result-tier tier-silver';
+    tierEl.textContent = '工具熟手';
+    descEl.textContent = '整體掌握度不錯！可以再複習一下答錯的題目對應的模組，加深印象。';
+  } else {
+    tierEl.className = 'result-tier tier-bronze';
+    tierEl.textContent = '初學者，建議再複習一次';
+    descEl.textContent = '別擔心，建議回頭看看培訓投影片中對應的模組，再玩一次會更熟悉喔！';
+  }
+
+  const reviewListEl = document.getElementById('reviewList');
+  reviewListEl.innerHTML = '<div style="font-weight:700; margin-bottom:8px; color:var(--navy);">答題回顧</div>';
+  answers.forEach((a, i) => {
+    const div = document.createElement('div');
+    div.className = 'review-item';
+    div.innerHTML = `<div class="rq">Q${i + 1}. ${a.q}</div><div class="${a.correct ? 'ra-ok' : 'ra-bad'}">${a.correct ? '✓ 答對' : '✗ 答錯，正確答案：' + a.correctText}</div>`;
+    reviewListEl.appendChild(div);
+  });
+}
+
+document.getElementById('restartBtn').addEventListener('click', () => {
+  current = 0;
+  score = 0;
+  answers = [];
+  resultCard.style.display = 'none';
+  quizCard.style.display = 'block';
+  renderQuestion();
+});
+
+renderQuestion();
+</script>
+</body>
+</html>
